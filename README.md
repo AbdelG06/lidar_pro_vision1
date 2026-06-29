@@ -1,22 +1,54 @@
-## rplidar_detection
+# 🚀 Lidar Vision Pro
 
-![plot](https://thumbs.gfycat.com/NastySparseDungenesscrab-small.gif)
+Simulation et visualisation 2D d'un système LiDAR avec détection de segments et d'obstacles.
 
-Kennesaw State University Undergraduate Research project by Alexa Culp and Anthony Grantham. Principal Investigator: Dr. Kevin McFall
+Cette version a été modifiée pour fonctionner :
+
+✅ Sans RPLidar physique
+
+✅ Sans ROS
+
+✅ Sous Windows
+
+✅ Avec des données simulées ou des fichiers CSV
+
+✅ Avec une interface graphique moderne basée sur PyQt6 et PyQtGraph
+
+---
+
+## Aperçu
+
+Lidar Vision Pro permet :
+
+- Visualisation temps réel d'un nuage de points 2D
+- Détection et segmentation d'obstacles
+- Analyse de lignes et structures
+- Simulation d'environnements réels
+- Import de données depuis un fichier CSV
+- Interface professionnelle sombre (Dark Mode)
+
+---
 
 
-This script takes a lidar scan, segments it, and fits lines to the segments.
 
+### Visualisation ## Fonctionnalités
 
+- Radar 2D temps réel
+- Zoom/Déplacement interactif
+- Grille de référence
+- Coordonnées X/Y
 
-### Please see the wiki for documentation and tutorials
+### Détection
 
-https://github.com/Grantham00/rplidar_detection/wiki
+- Segmentation automatique
+- Détection de lignes
+- Estimation d'objets
+- Analyse des distances
 
-This script works with the RPLIDAR and ROS. 
+### Statistiques
 
-https://github.com/robopeak/rplidar_ros
-
-http://wiki.ros.org/
-
+- Nombre de points
+- Nombre d'objets détectés
+- Distance maximale
+- Mise à jour temps réel
 
