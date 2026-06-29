@@ -1,141 +1,375 @@
 import sys
+import cv2
 import numpy as np
+
+from ultralytics import YOLO
+
 from PyQt6.QtWidgets import (
     QApplication,
     QMainWindow,
     QWidget,
-    QVBoxLayout,
     QLabel,
     QHBoxLayout,
+    QVBoxLayout,
     QFrame
 )
-from PyQt6.QtCore import QTimer
+
+from PyQt6.QtGui import (
+    QImage,
+    QPixmap
+)
+
+from PyQt6.QtCore import (
+    QTimer,
+    Qt
+)
+
 import pyqtgraph as pg
 
 
-class LidarDashboard(QMainWindow):
+class VisionPro(QMainWindow):
 
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("LIDAR VISION PRO")
-        self.resize(1400, 900)
+        self.setWindowTitle("LIDAR VISION PRO AI")
+        self.resize(1800, 950)
 
         pg.setConfigOptions(antialias=True)
 
-        central = QWidget()
-        self.setCentralWidget(central)
+        print("Chargement YOLOv8m...")
 
-        layout = QHBoxLayout(central)
+        self.model = YOLO("yolov8m.pt")
 
-        # ===== Radar =====
-        self.plot = pg.PlotWidget()
+        print("YOLO prêt.")
 
-        self.plot.setBackground("#111827")
-        self.plot.showGrid(x=True, y=True)
+        self.cap = cv2.VideoCapture(0)
 
-        self.plot.setLabel("left", "Y (mm)")
-        self.plot.setLabel("bottom", "X (mm)")
-
-        self.plot.setAspectLocked(True)
-
-        self.scatter = pg.ScatterPlotItem(
-            pen=pg.mkPen(None),
-            brush=pg.mkBrush(0, 255, 255, 220),
-            size=8
+        self.cap.set(
+            cv2.CAP_PROP_FRAME_WIDTH,
+            1280
         )
 
-        self.plot.addItem(self.scatter)
+        self.cap.set(
+            cv2.CAP_PROP_FRAME_HEIGHT,
+            720
+        )
 
-        layout.addWidget(self.plot, 4)
+        self.setup_ui()
 
-        # ===== Panel =====
+        self.timer = QTimer()
+        self.timer.timeout.connect(
+            self.update_frame
+        )
+        self.timer.start(30)
+
+    def setup_ui(self):
+
+        central = QWidget()
+
+        self.setCentralWidget(
+            central
+        )
+
+        layout = QHBoxLayout(
+            central
+        )
+
+        # ======================================
+        # RADAR
+        # ======================================
+
+        self.radar = pg.PlotWidget()
+
+        self.radar.setBackground(
+            "#0f172a"
+        )
+
+        self.radar.showGrid(
+            x=True,
+            y=True,
+            alpha=0.25
+        )
+
+        self.radar.setAspectLocked(
+            True
+        )
+
+        self.radar.setLabel(
+            "left",
+            "Distance"
+        )
+
+        self.radar.setLabel(
+            "bottom",
+            "Position"
+        )
+
+        self.scatter = pg.ScatterPlotItem(
+            size=18,
+            brush=pg.mkBrush(
+                0,
+                255,
+                255,
+                220
+            )
+        )
+
+        self.radar.addItem(
+            self.scatter
+        )
+
+        # ======================================
+        # CAMERA
+        # ======================================
+
+        self.camera = QLabel()
+
+        self.camera.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self.camera.setStyleSheet("""
+            background:#111827;
+            border-radius:15px;
+        """)
+
+        # ======================================
+        # PANEL
+        # ======================================
+
         panel = QFrame()
+
         panel.setStyleSheet("""
             QFrame{
                 background:#1f2937;
-                border-radius:12px;
+                border-radius:15px;
             }
 
             QLabel{
                 color:white;
                 font-size:16px;
-                padding:8px;
+                padding:6px;
             }
         """)
 
         side = QVBoxLayout(panel)
 
-        title = QLabel("SYSTEM STATUS")
+        title = QLabel(
+            "SYSTEM STATUS"
+        )
+
         title.setStyleSheet("""
-            font-size:22px;
+            color:#00ffff;
+            font-size:24px;
             font-weight:bold;
-            color:#00FFFF;
         """)
 
-        self.lbl_points = QLabel("Points : 0")
-        self.lbl_objects = QLabel("Objets : 0")
-        self.lbl_distance = QLabel("Max Distance : 0 mm")
+        self.lbl_objects = QLabel(
+            "Objets : 0"
+        )
+
+        self.lbl_points = QLabel(
+            "Radar points : 0"
+        )
+
+        self.lbl_distance = QLabel(
+            "Distance : ---"
+        )
+
+        self.lbl_model = QLabel(
+            "Modele : YOLOv8m"
+        )
 
         side.addWidget(title)
-        side.addSpacing(20)
-        side.addWidget(self.lbl_points)
-        side.addWidget(self.lbl_objects)
-        side.addWidget(self.lbl_distance)
+
+        side.addSpacing(25)
+
+        side.addWidget(
+            self.lbl_objects
+        )
+
+        side.addWidget(
+            self.lbl_points
+        )
+
+        side.addWidget(
+            self.lbl_distance
+        )
+
+        side.addWidget(
+            self.lbl_model
+        )
+
         side.addStretch()
 
-        layout.addWidget(panel, 1)
+        layout.addWidget(
+            self.radar,
+            3
+        )
 
-        self.timer = QTimer()
-        self.timer.timeout.connect(self.update_lidar)
-        self.timer.start(100)
+        layout.addWidget(
+            self.camera,
+            4
+        )
 
-    def update_lidar(self):
+        layout.addWidget(
+            panel,
+            1
+        )
 
-        angles = np.arange(0, 360)
+    def update_frame(self):
 
-        ranges = np.ones(360) * 4000
+        ret, frame = self.cap.read()
 
-        # Mur
-        ranges[20:90] = 2500
+        if not ret:
+            return
 
-        # Colonne
-        ranges[150:170] = 1200
+        frame = cv2.flip(frame, 1)
 
-        # Table
-        ranges[240:280] = 1800
+        results = self.model(
+            frame,
+            verbose=False
+        )
 
-        noise = np.random.normal(0, 20, 360)
-        ranges += noise
+        spots = []
 
-        x = ranges * np.cos(np.deg2rad(angles))
-        y = ranges * np.sin(np.deg2rad(angles))
+        detected_count = 0
 
-        spots = [
-            {
-                'pos': (x[i], y[i])
-            }
-            for i in range(len(x))
-        ]
+        height, width = frame.shape[:2]
 
-        self.scatter.setData(spots)
+        for result in results:
 
-        self.lbl_points.setText(
-            f"Points : {len(spots)}"
+            for box in result.boxes:
+
+                confidence = float(
+                    box.conf[0]
+                )
+
+                if confidence < 0.45:
+                    continue
+
+                cls = int(
+                    box.cls[0]
+                )
+
+                label = self.model.names[
+                    cls
+                ]
+
+                x1, y1, x2, y2 = map(
+                    int,
+                    box.xyxy[0]
+                )
+
+                detected_count += 1
+
+                cv2.rectangle(
+                    frame,
+                    (x1, y1),
+                    (x2, y2),
+                    (0, 255, 0),
+                    2
+                )
+
+                cv2.putText(
+                    frame,
+                    f"{label} {confidence:.2f}",
+                    (x1, y1 - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 0),
+                    2
+                )
+
+                center_x = (
+                    x1 + x2
+                ) / 2
+
+                object_height = (
+                    y2 - y1
+                )
+
+                radar_x = (
+                    center_x
+                    - width / 2
+                ) * 5
+
+                radar_y = max(
+                    500,
+                    5000
+                    - object_height * 15
+                )
+
+                spots.append({
+                    "pos": (
+                        radar_x,
+                        radar_y
+                    )
+                })
+
+        self.scatter.setData(
+            spots
+        )
+
+        rgb = cv2.cvtColor(
+            frame,
+            cv2.COLOR_BGR2RGB
+        )
+
+        h, w, ch = rgb.shape
+
+        qimg = QImage(
+            rgb.data,
+            w,
+            h,
+            ch * w,
+            QImage.Format.Format_RGB888
+        )
+
+        pix = QPixmap.fromImage(
+            qimg
+        )
+
+        self.camera.setPixmap(
+            pix.scaled(
+                self.camera.width(),
+                self.camera.height(),
+                Qt.AspectRatioMode.KeepAspectRatio
+            )
         )
 
         self.lbl_objects.setText(
-            "Objets : 3"
+            f"Objets : {detected_count}"
+        )
+
+        self.lbl_points.setText(
+            f"Radar points : {len(spots)}"
         )
 
         self.lbl_distance.setText(
-            f"Max Distance : {int(ranges.max())} mm"
+            "Distance max : 5 m"
         )
 
+    def closeEvent(self, event):
 
-app = QApplication(sys.argv)
+        self.cap.release()
 
-window = LidarDashboard()
-window.show()
+        event.accept()
 
-sys.exit(app.exec())
+
+if __name__ == "__main__":
+
+    app = QApplication(sys.argv)
+
+    app.setStyleSheet("""
+        QMainWindow{
+            background:#0f172a;
+        }
+    """)
+
+    window = VisionPro()
+
+    window.show()
+
+    sys.exit(app.exec())
